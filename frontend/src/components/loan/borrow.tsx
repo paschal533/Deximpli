@@ -34,18 +34,41 @@ const Borrow = ({ tokenAddress }: { tokenAddress: any }) => {
         const userInfo = await assetPool.getUserInfo(address);
         const tokenPrice = await assetPool.getPriceInWETH(tokenObject.address);
         const poolInfo = await assetPool.getPool(tokenObject.address);
-        let _quota = Number(
-          userInfo.totalCollateralValue
-            .sub(userInfo.totalBorrowedValue)
-            .div(tokenPrice),
-        );
+        // borrow() first adds the interest since the pool was last used, so
+        // leave room for it, plus ten minutes to press the button.
+        const _seconds =
+          Math.floor(Date.now() / 1000) +
+          600 -
+          Number(poolInfo.lastUpdateTimestamp);
+        const _pendingInterest = userInfo.totalBorrowedValue
+          .mul(poolInfo.borrowRate)
+          .mul(_seconds)
+          .div(ethers.constants.WeiPerEther.mul(365 * 24 * 60 * 60));
+        const _unusedCollateral = userInfo.totalCollateralValue
+          .sub(userInfo.totalBorrowedValue)
+          .sub(_pendingInterest);
+        // Both values and the price are in WETH with 18 decimals. Scale up
+        // before dividing, or anything under one whole token becomes zero.
+        const _quota = _unusedCollateral.lte(0)
+          ? 0
+          : Number(
+              ethers.utils.formatUnits(
+                _unusedCollateral
+                  .mul(ethers.constants.WeiPerEther)
+                  .div(tokenPrice),
+                tokenObject.decimals,
+              ),
+            );
         let _available = Number(
           ethers.utils.formatUnits(
             poolInfo.availableLiquidity,
             tokenObject.decimals,
           ),
         );
-        setBorrowableQuota(Math.min(_available, _quota));
+        // Round down so that "Max" never asks for more than the pool allows.
+        setBorrowableQuota(
+          Math.floor(Math.min(_available, _quota) * 1e6) / 1e6,
+        );
       } catch (error) {
         toast.error("Cannot get quota for current user!");
         console.log(error);
@@ -77,17 +100,11 @@ const Borrow = ({ tokenAddress }: { tokenAddress: any }) => {
   }, [address, loadBorrowInfo, tokenAddress]);
 
   const handleChange = (e: any) => {
-    let tmpVal = e.target.value ? e.target.value : 0;
+    const tmpVal = e.target.value ? e.target.value : 0;
     if (tmpVal < 0 || isNaN(tmpVal)) {
       return;
-    } else if (
-      !(
-        typeof tmpVal === "string" &&
-        (tmpVal.endsWith(".") || tmpVal.startsWith("."))
-      )
-    ) {
-      tmpVal = Number(e.target.value.toString());
     }
+    // Keep the typed text, so that the zeros in "0.05" are not wiped.
     setAmount(tmpVal);
   };
 
@@ -130,7 +147,7 @@ const Borrow = ({ tokenAddress }: { tokenAddress: any }) => {
             <input
               type="number"
               id="reward_per_block"
-              value={amount == 0 ? "" : amount}
+              value={amount === 0 ? "" : amount}
               onChange={handleChange}
               placeholder={`enter borrowed token (${token.symbol}) amount`}
               className="bg-none w-full mt-2 text-lg font-normal placeholder:text-slate-500 placeholder:font-normal placeholder:text-lg  bg-cream shadow-sm p-2 rounded-lg outline-none border-none"

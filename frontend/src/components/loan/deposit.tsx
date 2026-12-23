@@ -89,17 +89,11 @@ const Deposit = ({ tokenAddress }: { tokenAddress: any }) => {
   );
 
   const handleChange = (e: any) => {
-    let tmpVal = e.target.value ? e.target.value : 0;
+    const tmpVal = e.target.value ? e.target.value : 0;
     if (tmpVal < 0 || isNaN(tmpVal)) {
       return;
-    } else if (
-      !(
-        typeof tmpVal === "string" &&
-        (tmpVal.endsWith(".") || tmpVal.startsWith("."))
-      )
-    ) {
-      tmpVal = Number(e.target.value.toString());
     }
+    // Keep the typed text, so that the zeros in "0.05" are not wiped.
     setAmount(tmpVal);
   };
 
@@ -189,7 +183,7 @@ const Deposit = ({ tokenAddress }: { tokenAddress: any }) => {
             <input
               type="number"
               id="reward_per_block"
-              value={amount == 0 ? "" : amount}
+              value={amount === 0 ? "" : amount}
               onChange={handleChange}
               placeholder={`enter deposit token (${token.symbol}) amount`}
               className="bg-none w-full mt-2 text-lg font-normal placeholder:text-slate-500 placeholder:font-normal placeholder:text-lg  bg-cream shadow-sm p-2 rounded-lg outline-none border-none"
@@ -201,7 +195,7 @@ const Deposit = ({ tokenAddress }: { tokenAddress: any }) => {
               <span className="font-medium"> {balance}</span>
               <div
                 className="text-xs cursor-pointer float-end font-semibold text-[#D7009A]"
-                onClick={() => setAmount(balance)}
+                onClick={() => setAmount(Math.floor(balance * 1e6) / 1e6)}
               >
                 Max
               </div>
