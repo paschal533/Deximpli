@@ -180,7 +180,7 @@ const ListAssetPools = () => {
                                 <Button
                                   className="text-[#D7009A] !rounded-md !bg-white !font-semibold"
                                   fullWidth
-                                  disabled={pool.status === ACTIVE}
+                                  disabled={pool.status !== ACTIVE}
                                 >
                                   Borrow
                                 </Button>
