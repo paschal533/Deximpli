@@ -108,17 +108,11 @@ const Repay = ({ tokenAddress }: { tokenAddress: any }) => {
   }, [address, tokenAddress, loadRepayInfo]);
 
   const handleChange = (e: any) => {
-    let tmpVal = e.target.value ? e.target.value : 0;
+    const tmpVal = e.target.value ? e.target.value : 0;
     if (tmpVal < 0 || isNaN(tmpVal)) {
       return;
-    } else if (
-      !(
-        typeof tmpVal === "string" &&
-        (tmpVal.endsWith(".") || tmpVal.startsWith("."))
-      )
-    ) {
-      tmpVal = Number(e.target.value.toString());
     }
+    // Keep the typed text, so that the zeros in "0.05" are not wiped.
     setAmount(tmpVal);
   };
 
@@ -130,10 +124,11 @@ const Repay = ({ tokenAddress }: { tokenAddress: any }) => {
         ERC20ABI,
         signer,
       );
-      const allowAmount = ethers.utils.parseUnits(
-        toString(amount * 1.1),
-        token.decimals,
-      );
+      // Approve 10% extra, because interest keeps growing until the repayment.
+      const allowAmount = ethers.utils
+        .parseUnits(toString(amount), token.decimals)
+        .mul(11)
+        .div(10);
       const tx = await tokenContract.approve(
         SuppotedAssetPoolContractAddress(provider?._network.chainId),
         allowAmount,
@@ -209,7 +204,7 @@ const Repay = ({ tokenAddress }: { tokenAddress: any }) => {
             <input
               type="number"
               id="reward_per_block"
-              value={amount == 0 ? "" : amount}
+              value={amount === 0 ? "" : amount}
               onChange={handleChange}
               placeholder={`enter repay token (${token.symbol}) amount`}
               className="bg-none w-full mt-2 text-lg font-normal placeholder:text-slate-500 placeholder:font-normal placeholder:text-lg  bg-cream shadow-sm p-2 rounded-lg outline-none border-none"
